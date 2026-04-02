@@ -11,7 +11,7 @@ COPY cmm_data.json .
 # Décommentez selon votre cloud :
 
 # GCP Cloud Storage :
-# RUN pip install --no-cache-dir google-cloud-storage
+RUN pip install --no-cache-dir google-cloud-storage
 
 # Azure Blob Storage :
 # RUN pip install --no-cache-dir azure-storage-blob
