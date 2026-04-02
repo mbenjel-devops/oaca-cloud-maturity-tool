@@ -1,0 +1,14 @@
+# Backups automatiques du serveur
+*_bak_*.json
+
+# Données locales (ne pas versionner la db de prod)
+cmm_data.json
+
+# Python
+__pycache__/
+*.pyc
+.env
+
+# OS
+.DS_Store
+Thumbs.db

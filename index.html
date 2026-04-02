@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OACA CMM Assessment</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;font-size:14px;background:#f5f5f3;color:#1a1a1a;min-height:100vh}
+:root{--blue:#2563eb;--blue-light:#eff6ff;--green:#16a34a;--green-light:#f0fdf4;--gray:#6b7280;--border:#e5e7eb;--white:#fff;--red:#dc2626;--amber:#d97706}
+.app{display:flex;height:100vh;overflow:hidden}
+/* ── Sidebar ── */
+.sidebar{width:244px;background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.sidebar-header{padding:14px 16px;border-bottom:1px solid var(--border)}
+.sidebar-header h1{font-size:14px;font-weight:600;color:#111}
+.sidebar-header p{font-size:10px;color:var(--gray);margin-top:1px}
+.nav-section{padding:5px 0}
+.nav-lbl{font-size:10px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.05em;padding:4px 16px}
+.nav-item{display:flex;align-items:center;gap:7px;padding:7px 16px;cursor:pointer;font-size:12px;color:#374151;border-left:3px solid transparent;user-select:none}
+.nav-item:hover{background:#f9fafb}
+.nav-item.active{background:var(--blue-light);color:var(--blue);border-left-color:var(--blue);font-weight:500}
+.nav-item .badge{margin-left:auto;font-size:10px;background:#f3f4f6;color:var(--gray);padding:1px 5px;border-radius:9px}
+.nav-item.active .badge{background:#dbeafe;color:var(--blue)}
+.nav-item .dot{width:7px;height:7px;border-radius:50%;background:var(--border);flex-shrink:0}
+.nav-item.done .dot{background:var(--green)}
+.nav-item.partial .dot{background:var(--amber)}
+.nav-domains{overflow-y:auto;flex:1;padding-bottom:4px}
+.nav-sep{height:1px;background:var(--border);margin:4px 0}
+.nav-footer{padding:10px 12px;border-top:1px solid var(--border);display:flex;gap:5px;flex-wrap:wrap}
+/* ── Main ── */
+.main{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-width:0}
+.topbar{background:#fff;border-bottom:1px solid var(--border);padding:9px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:8px;flex-wrap:wrap}
+.topbar-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topbar-right{display:flex;align-items:center;gap:6px}
+.btn{padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid var(--border);background:var(--white);color:#374151;font-weight:500;white-space:nowrap;line-height:1}
+.btn:hover{background:#f9fafb}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn-primary:hover{background:#1d4ed8}
+.btn-success{background:var(--green);color:#fff;border-color:var(--green)}
+.btn-sm{padding:4px 8px;font-size:11px}
+.btn-danger{background:var(--red);color:#fff;border-color:var(--red)}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--gray)}
+.btn-ghost:hover{background:#f3f4f6;color:#111}
+.content{padding:20px 24px;flex:1}
+/* ── Cards / layout ── */
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:18px}
+.card-title{font-size:11px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.05em;margin-bottom:14px}
+select{padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--white);cursor:pointer}
+input[type=text],input[type=date],textarea{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#93c5fd}
+.stat-row{display:flex;gap:10px;margin-bottom:16px}
+.stat{flex:1;background:#f9fafb;border-radius:8px;padding:10px;text-align:center}
+.stat-val{font-size:20px;font-weight:600;color:#111}
+.stat-lbl{font-size:10px;color:var(--gray);margin-top:2px}
+.chart-wrap{position:relative;width:100%;height:300px}
+/* ── Domain ── */
+.category-group{margin-bottom:14px}
+.cat-title{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--gray);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.cat-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.qcard{background:#fff;border:1px solid var(--border);border-radius:8px;padding:11px 13px;margin-bottom:5px}
+.qcard:hover{border-color:#bfdbfe}
+.qid{font-size:10px;color:var(--gray);margin-bottom:3px}
+.qtext{font-size:13px;font-weight:500;color:#111;margin-bottom:9px;line-height:1.5}
+.level-row{display:flex;gap:3px}
+.lvl-btn{flex:1;padding:5px 2px;border:1px solid var(--border);border-radius:5px;background:#f9fafb;font-size:11px;font-weight:500;cursor:pointer;text-align:center;transition:border-color .1s}
+.lvl-btn:hover{border-color:#93c5fd;background:#eff6ff}
+.lvl-btn.sel{color:#fff}
+.lvl-btn.l0.sel{background:#9ca3af;border-color:#9ca3af}
+.lvl-btn.l1.sel{background:#ef4444;border-color:#ef4444}
+.lvl-btn.l2.sel{background:#f97316;border-color:#f97316}
+.lvl-btn.l3.sel{background:#eab308;border-color:#eab308;color:#111}
+.lvl-btn.l4.sel{background:#22c55e;border-color:#22c55e}
+.lvl-btn.l5.sel{background:#8b5cf6;border-color:#8b5cf6}
+.domain-nav{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+/* ── Sessions ── */
+.session-list{display:flex;flex-direction:column;gap:8px}
+.session-card{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:#fff;display:flex;align-items:center;gap:12px;cursor:pointer}
+.session-card:hover{border-color:#93c5fd;background:#f8faff}
+.session-card.active-session{border-color:var(--blue);background:var(--blue-light)}
+.session-dot-row{display:flex;gap:2px;margin-top:4px}
+.sdot{width:6px;height:6px;border-radius:50%}
+/* ── Evolution (comparison) ── */
+.evo-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.evo-select{display:flex;align-items:center;gap:6px;font-size:12px}
+.evo-table{width:100%;border-collapse:collapse}
+.evo-table th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--gray);padding:6px 10px;text-align:left;border-bottom:1px solid var(--border)}
+.evo-table td{padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px}
+.evo-table tr:last-child td{border-bottom:none}
+.delta{font-size:11px;font-weight:600;padding:1px 5px;border-radius:4px}
+.delta-pos{background:#dcfce7;color:#15803d}
+.delta-neg{background:#fee2e2;color:#b91c1c}
+.delta-zero{color:var(--gray)}
+/* ── Modals ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;z-index:200}
+.modal{background:#fff;border-radius:12px;padding:22px;width:440px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.15);max-height:90vh;overflow-y:auto}
+.modal h3{font-size:15px;font-weight:600;margin-bottom:14px}
+.form-row{margin-bottom:11px}
+.form-row label{display:block;font-size:11px;font-weight:500;margin-bottom:3px;color:#374151}
+.modal-actions{display:flex;gap:7px;justify-content:flex-end;margin-top:16px}
+/* ── Pills ── */
+.pill{display:inline-block;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:500}
+.p0{background:#f3f4f6;color:#374151}.p1{background:#fee2e2;color:#b91c1c}
+.p2{background:#ffedd5;color:#c2410c}.p3{background:#fef9c3;color:#854d0e}
+.p4{background:#dcfce7;color:#15803d}.p5{background:#ede9fe;color:#6d28d9}
+/* ── Misc ── */
+.badge-nt{display:inline-block;font-size:10px;padding:2px 7px;border-radius:9px;background:#f3e8ff;color:#7c3aed;font-weight:500}
+.badge-tech{display:inline-block;font-size:10px;padding:2px 7px;border-radius:9px;background:#dbeafe;color:#1d4ed8;font-weight:500}
+.compare-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)}
+.compare-row:last-child{border-bottom:none}
+.compare-domain{font-size:11px;font-weight:500;width:148px;flex-shrink:0;color:#374151}
+.bar-bg{flex:1;height:7px;background:#f3f4f6;border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px}
+.bar-val{font-size:11px;font-weight:500;width:26px;text-align:right}
+.empty{text-align:center;padding:50px 20px;color:var(--gray)}
+.empty .ico{font-size:28px;margin-bottom:10px}
+.empty h3{font-size:14px;font-weight:600;margin-bottom:6px;color:#374151}
+.empty p{font-size:12px;line-height:1.6}
+.alert{padding:9px 13px;border-radius:6px;font-size:12px;margin-bottom:12px}
+.alert-info{background:var(--blue-light);border:1px solid #bfdbfe;color:#1e40af}
+.alert-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.server-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 8px;border-radius:9px}
+.status-ok{background:#dcfce7;color:#15803d}
+.status-err{background:#fee2e2;color:#b91c1c}
+.status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.ok-dot{background:#16a34a}
+.err-dot{background:#dc2626}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ═══ SIDEBAR ═══ -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>OACA CMM v4.10</h1>
+      <p>Cloud Maturity Assessment · Smals</p>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-lbl">Navigation</div>
+      <div class="nav-item" data-view="dashboard" onclick="showView('dashboard')">
+        <span>▦</span> Dashboard
+      </div>
+      <div class="nav-item" data-view="sessions" onclick="showView('sessions')">
+        <span>🗓</span> Sessions
+      </div>
+      <div class="nav-item" data-view="evolution" onclick="showView('evolution')">
+        <span>📈</span> Evolution
+      </div>
+      <div class="nav-item" data-view="compare" onclick="showView('compare')">
+        <span>⇄</span> Compare clients
+      </div>
+    </div>
+
+    <div class="nav-sep"></div>
+    <div class="nav-section">
+      <div class="nav-lbl">Domains</div>
+      <div class="nav-domains" id="navDomains"></div>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn btn-sm" onclick="openClientModal()">+ Client</button>
+      <button class="btn btn-sm btn-primary" onclick="save()" id="saveBtn" style="display:none">💾 Save</button>
+    </div>
+  </div>
+
+  <!-- ═══ MAIN ═══ -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="font-size:12px;font-weight:500">Client:</label>
+          <select id="clientSel" onchange="switchClient(this.value)"></select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="font-size:12px;font-weight:500">Session:</label>
+          <select id="sessionSel" onchange="switchSession(this.value)"></select>
+          <button class="btn btn-sm" onclick="openNewSessionModal()" title="New session">+ Session</button>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div id="serverStatus" class="server-status status-err"><span class="status-dot err-dot"></span>offline</div>
+        <div id="topbarExtra"></div>
+      </div>
+    </div>
+
+    <div class="content" id="mainContent">
+      <div class="empty">
+        <div class="ico">☁</div>
+        <h3>Bienvenue dans l'outil CMM</h3>
+        <p>Create a client and a session to get started.<br>The <code>server.py</code> server must be running.</p>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="openClientModal()">+ Create client</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CLIENT MODAL ═══ -->
+<div class="overlay" id="clientModal" style="display:none" onclick="if(event.target===this)closeModal('clientModal')">
+  <div class="modal">
+    <h3>New client</h3>
+    <div class="form-row"><label>Nom *</label><input type="text" id="cName" placeholder="ONSS, eHealth, Defensie…"/></div>
+    <div class="form-row"><label>Secteur</label><input type="text" id="cSector"/></div>
+    <div class="form-row"><label>Contact</label><input type="text" id="cContact"/></div>
+    <div class="form-row"><label>Notes</label><textarea id="cNotes" rows="2" style="resize:vertical"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('clientModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="createClient()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ NEW SESSION MODAL ═══ -->
+<div class="overlay" id="sessionModal" style="display:none" onclick="if(event.target===this)closeModal('sessionModal')">
+  <div class="modal">
+    <h3 id="sessionModalTitle">New assessment session</h3>
+    <div class="alert alert-info" id="sessionModalInfo">
+      Choose a date and a label for this session. You can start from an existing session.
+    </div>
+    <div class="form-row">
+      <label>Date d'évaluation *</label>
+      <input type="date" id="sDate"/>
+    </div>
+    <div class="form-row">
+      <label>Label (optionnel)</label>
+      <input type="text" id="sLabel" placeholder="e.g. Baseline, H2 2025, Post-migration…"/>
+    </div>
+    <div class="form-row" id="sCloneRow">
+      <label>Partir d'une session existante</label>
+      <select id="sClone"><option value="">Blank new session</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('sessionModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="createSession()">Create session</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ DELETE CONFIRM MODAL ═══ -->
+<div class="overlay" id="delModal" style="display:none" onclick="if(event.target===this)closeModal('delModal')">
+  <div class="modal" style="width:360px">
+    <h3>Confirmer la suppression</h3>
+    <p style="font-size:13px;color:#374151;margin-bottom:16px" id="delMsg"></p>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('delModal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CMM DATA — 31 domains, 290 questions (EN)
+// ═══════════════════════════════════════════════════════════
+const CMM = [{"id":"1","name":"Finance","questions":[{"id":"1.P.1","cat":"People","q":"Does the training program include guidance on cloud financial management, including cost models and governance?"},{"id":"1.P.2","cat":"People","q":"Do FinOps teams exist and have the capability to build and optimize business cases and financial controls to ensure ROI and profitability across product development?"},{"id":"1.R.1","cat":"Processes","q":"Are the costs of a service charged back to the consumer of the service?"},{"id":"1.R.2","cat":"Processes","q":"Do defined objectives and key results (OKRs) or key performance indicators (KPIs) exist for services?"},{"id":"1.R.3","cat":"Processes","q":"Is there a recognition framework for cloud adoption and optimization that aligns with OKR or business goal achievement?"},{"id":"1.R.4","cat":"Processes","q":"How is IT project funding prioritized for spend optimization, business value, and consumption-based pricing?"},{"id":"1.T.1","cat":"Technology","q":"Do Financial Support Tools exist for FinOps roles and team members to leverage when evaluating financial decisions?"}]},{"id":"2","name":"Enterprise Strategy","questions":[{"id":"2.P.1","cat":"People","q":"Has senior leadership and management received education on cloud technology and its potential to enable business growth?"},{"id":"2.R.1","cat":"Processes","q":"Does a formal enterprise level strategy exist positioning the use of cloud based services?"},{"id":"2.R.2","cat":"Processes","q":"Is there a Cloud Adoption Framework?"},{"id":"2.R.3","cat":"Processes","q":"Is Organizational Change planned, in order to enable cloud effectiveness?"},{"id":"2.R.4","cat":"Processes","q":"Who judges/defines the success of cloud services?"},{"id":"2.T.1","cat":"Technology","q":"Is the business strategy available online to enable daily real-time decision making based on it?"}]},{"id":"3","name":"Structure","questions":[{"id":"3.P.1","cat":"People","q":"Is formal cloud training available?"},{"id":"3.R.1","cat":"Processes","q":"Has the business and IT organization structure been updated to enable cloud-based service delivery and planning?"},{"id":"3.R.2","cat":"Processes","q":"Is the role and definition of Internal IT and its function updated to address cloud and partner-based service provision?"},{"id":"3.R.3","cat":"Processes","q":"Have business processes been adapted to fully leverage cloud services?"},{"id":"3.T.1","cat":"Technology","q":"Has the internal IT coordination and process management system been aligned to an updated cloud orientated unit structure?"}]},{"id":"4","name":"Culture","questions":[{"id":"4.P.1","cat":"People","q":"Do team members see cloud services and patterns as a way to deliver value to their organization?"},{"id":"4.P.2","cat":"People","q":"How does the organization foster innovation in cloud consumption and delivery, while encouraging team members to critically assess and improve existing processes?"},{"id":"4.P.3","cat":"People","q":"How does management value skills and their development?"},{"id":"4.R.1","cat":"Process","q":"How is compensation, including rewards and incentives, structured to support achievement of group, division, and performance targets related to cloud use?"},{"id":"4.R.2","cat":"Process","q":"How does management involve team members in the development and communication of strategies, concepts, and policies related to Cloud?"},{"id":"4.T.1","cat":"Technology","q":"How does the organization use tools to engage and gather feedback from employees, external partners, and other stakeholders?"}]},{"id":"5","name":"Skills","questions":[{"id":"5.P.1","cat":"People","q":"Do participants understand the relationship between business processes and the supporting IT systems and services?"},{"id":"5.P.2","cat":"People","q":"Do team members have the right soft skills needed to ensure cloud development and adoption can be successful?"},{"id":"5.P.3","cat":"People","q":"Are team members technically skilled in the appropriate areas within the various Cloud-related functions?"},{"id":"5.P.4","cat":"People","q":"Do team members have a mechanism to help improve skill development opportunities?"},{"id":"5.P.5","cat":"People","q":"Do team members have opportunities to cross-train and develop new skills through projects and collaboration?"},{"id":"5.R.1","cat":"Processes","q":"Is there an appropriate skill set defined to support all relevant roles within each Cloud-related function?"},{"id":"5.R.2","cat":"Processes","q":"Is skill development part of career development and performance evaluation plans?"},{"id":"5.R.3","cat":"Processes","q":"Is there a process defined to ensure new hires' skills are assessed appropriately?"},{"id":"5.R.4","cat":"Processes","q":"Is there a skills competencies matrix defined and available to team members?"},{"id":"5.R.5","cat":"Processes","q":"Is budget made available to team members for skill development, training and/or certifications?"},{"id":"5.T.1","cat":"Technology","q":"Are skill development opportunities tracked by, and integrated into existing HR to Management supporting systems?"},{"id":"5.T.2","cat":"Technology","q":"Are training opportunities made available via internal or external e-learning or CBT training options?"}]},{"id":"6","name":"Compliance","questions":[{"id":"6.P.1","cat":"People","q":"How are formal Compliance implications communicated, including positioning of cloud technology and its impacts on the organization's compliance posture?"},{"id":"6.P.2","cat":"People","q":"How is it ensured that team members concerned with compliance have sufficient knowledge about the impact of cloud on compliance?"},{"id":"6.R.1","cat":"Processes","q":"How does the organization verify that consumed services meet privacy and compliance requirements?"},{"id":"6.R.2","cat":"Processes","q":"Is there a formal Privacy and Compliance framework, updated for Cloud Technology?"},{"id":"6.R.3","cat":"Processes","q":"How does the enterprise ensure that for the cloud technology services implemented, relevant attestations/certifications are obtained from service providers?"},{"id":"6.R.4","cat":"Processes","q":"How are events of non-compliance handled if they are caused by or connected to off-premises services?"},{"id":"6.R.5","cat":"Processes","q":"How does the organization identify, define, and manage compliance and privacy requirements that impact the selection and use of cloud technology?"},{"id":"6.R.6","cat":"Processes","q":"How does the organization ensure compliance with privacy requirements regarding sensitive data transferred and processed off-premises?"},{"id":"6.R.7","cat":"Processes","q":"To what extent are Continuous Monitoring / Feedback practices used?"},{"id":"6.T.1","cat":"Technology","q":"How are Compliance requirements and standards defined and maintained in the tools used for management and monitoring?"}]},{"id":"7","name":"Governance & Control","questions":[{"id":"7.P.1","cat":"People","q":"Does a formal communication plan exist, positioning cloud and the impacts?"},{"id":"7.R.1","cat":"Processes","q":"Is the governance organization informed and in control of the adoption process on any cloud services?"},{"id":"7.R.2","cat":"Processes","q":"Is the role and definition of internal IT and its function updated to address cloud and partner-based provisioning?"},{"id":"7.R.3","cat":"Processes","q":"Is the organization's cloud posture managed through a risk and governance framework?"},{"id":"7.T.1","cat":"Technology","q":"What is the technology capability to monitor and set controls over cloud consumption?"},{"id":"7.T.2","cat":"Technology","q":"Are there controls to ensure cloud deployments align with business goals while managing risk, security, and governance?"}]},{"id":"8","name":"Business Process","questions":[{"id":"8.P.1","cat":"People","q":"Do stakeholders understand how business processes relate to the systems and services that support them?"},{"id":"8.R.1","cat":"Processes","q":"Are the business processes for business product operations documented from an IT system and process perspective?"},{"id":"8.T.1","cat":"Technology","q":"Are the technology system interfaces and underpinning data properly documented in accordance with their function and logic in the business process chain?"}]},{"id":"9","name":"Procurement","questions":[{"id":"9.P.1","cat":"People","q":"Is cloud Training and Development performed for supporting enterprises?"},{"id":"9.R.1","cat":"Processes","q":"Have sourcing and contracting processes been updated to accommodate cloud adoption?"},{"id":"9.R.2","cat":"Processes","q":"Does a specific Cloud Service Catalog exist?"},{"id":"9.R.3","cat":"Processes","q":"Is Procurement reporting updated to monitor and measure cloud services?"},{"id":"9.R.4","cat":"Processes","q":"How is Shadow IT prevented?"},{"id":"9.R.5","cat":"Processes","q":"How are cloud vendors selected and managed?"},{"id":"9.T.1","cat":"Technology","q":"Is the Procurement Tooling cloud aware?"}]},{"id":"10","name":"Commercial","questions":[{"id":"10.P.1","cat":"People","q":"Do individuals in the organization effectively negotiate and manage cloud contracts and commercial terms?"},{"id":"10.P.2","cat":"People","q":"Do members of the organization have training on commercial and contracting?"},{"id":"10.R.1","cat":"Processes","q":"Do Cloud Contract templates exist?"},{"id":"10.R.2","cat":"Processes","q":"Have commercial processes been updated to accommodate the dynamic nature of cloud service delivery?"},{"id":"10.R.3","cat":"Processes","q":"Do Key Performance Indicators exist for cloud-based services?"},{"id":"10.R.4","cat":"Processes","q":"Are the costs of a service billed to the consumer of the service?"},{"id":"10.T.1","cat":"Technology","q":"Are the Commercial contracts and processes integrated into supporting electronic systems?"}]},{"id":"11","name":"Portfolio Mgmt","questions":[{"id":"11.P.1","cat":"People","q":"Are the portfolio management people trained in a formal process for the production, operation, and retirement of the business service portfolio elements, with consideration for cloud enablement?"},{"id":"11.R.1","cat":"Processes","q":"Is there a standard definition of services at business and technical level, centrally documented and referenced?"},{"id":"11.R.2","cat":"Processes","q":"Does a defined process exist for the lifecycle management of services in the portfolio, allowing for new requests, changes, and retirements?"},{"id":"11.T.1","cat":"Technology","q":"Is a service catalog available against which products and services may be ordered?"}]},{"id":"12","name":"Projects","questions":[{"id":"12.P.1","cat":"People","q":"Do Project Skills exist for cloud projects?"},{"id":"12.R.1","cat":"Processes","q":"Do consistently defined templates, guidelines, and best practices exist for cloud-based services and product deployments?"},{"id":"12.R.2","cat":"Processes","q":"Has the organization updated the project initiation methodology to support cloud services?"},{"id":"12.R.3","cat":"Processes","q":"Is Project Funding biased towards cloud enablement projects?"},{"id":"12.R.4","cat":"Processes","q":"Does a planned Project Portfolio exist for migration to and between cloud services?"},{"id":"12.T.1","cat":"Technology","q":"Are Project Tools updated to support Cloud projects?"}]},{"id":"13","name":"IT Operations","questions":[{"id":"13.P.1","cat":"People","q":"How is operational tribal knowledge of cloud service management captured and converted into standardized process documentation?"},{"id":"13.P.2","cat":"People","q":"Does the organization have a cloud-specific skills management and development plan?"},{"id":"13.P.3","cat":"People","q":"How effectively are teams structured and aligned to support and manage cloud service provider offerings across the organization?"},{"id":"13.P.4","cat":"People","q":"How are people's roles changing as a result of cloud adoption?"},{"id":"13.R.1","cat":"Processes","q":"Do documented and standardized processes exist for managing service, risk, and compliance, including incident, problem, and change management across cloud service providers?"},{"id":"13.R.2","cat":"Processes","q":"Is Capacity Management updated to include cloud based services?"},{"id":"13.R.3","cat":"Processes","q":"Is there a standardized approach to capacity and demand management for new cloud services or resource requests?"},{"id":"13.R.4","cat":"Processes","q":"Are operational reports readily available across Hybrid IT?"},{"id":"13.R.5","cat":"Processes","q":"Does Disaster Management consider cloud services that support business critical functions?"},{"id":"13.R.6","cat":"Processes","q":"Are teams effectively structured and managed to support the delivery, operation, and evolution of cloud service offerings?"},{"id":"13.R.7","cat":"Processes","q":"Do Backup and recovery processes exist for CSP provided services where data is stored off-premises?"},{"id":"13.R.8","cat":"Processes","q":"How are cloud technology platforms selected?"},{"id":"13.R.9","cat":"Processes","q":"How are cloud vendors selected and managed?"},{"id":"13.R.10","cat":"Processes","q":"Do continuous quality feedback loops exist with CSPs?"},{"id":"13.R.11","cat":"Processes","q":"To what extent are Continuous Release and Deployment practices used?"},{"id":"13.R.12","cat":"Processes","q":"How is runbook documentation managed for cloud services?"},{"id":"13.T.1","cat":"Technology","q":"Are traditional/legacy platforms transforming to leverage virtualization?"},{"id":"13.T.2","cat":"Technology","q":"Do in-house and custom built operations software packages provide integration APIs?"},{"id":"13.T.3","cat":"Technology","q":"How do the internal cloud services and off-premises service providers networks support Hybrid IT integration?"},{"id":"13.T.4","cat":"Technology","q":"To what extent does the CMDB support cloud?"}]},{"id":"14","name":"Management Tools","questions":[{"id":"14.P.1","cat":"People","q":"Who determines the management tool standards?"},{"id":"14.P.2","cat":"People","q":"Who owns and updates metrics related to cloud service provider offerings?"},{"id":"14.P.3","cat":"People","q":"Who owns and updates service catalogs?"},{"id":"14.R.1","cat":"Processes","q":"How are management tools evolving to support offerings?"},{"id":"14.R.2","cat":"Processes","q":"How are management tools used to govern policies across Cloud Service Providers (CSPs)?"},{"id":"14.R.3","cat":"Processes","q":"How are management tools improving service delivery across cloud service provider offerings?"},{"id":"14.T.1","cat":"Technology","q":"What level of IT automation and process management tools are implemented?"},{"id":"14.T.2","cat":"Technology","q":"To what extent are cloud service providers providing or making monitoring tools available?"},{"id":"14.T.3","cat":"Technology","q":"How are tools used to diagnose issues as part of CSP offerings?"}]},{"id":"15","name":"Security","questions":[{"id":"15.P.1","cat":"People","q":"Are security training and awareness materials updated to include cloud security?"},{"id":"15.P.2","cat":"People","q":"Has the organizational structure been updated to enable Secure Cloud Usage?"},{"id":"15.R.1","cat":"Process","q":"Are security policies and controls designed for cloud environments?"},{"id":"15.R.2","cat":"Process","q":"Do clear security frameworks and requirements exist for each class of application?"},{"id":"15.R.3","cat":"Process","q":"Does a Data Security and/or Privacy Concept exist for Cloud?"},{"id":"15.T.1","cat":"Technology","q":"Is Security Reporting and Monitoring in place to be cloud aware?"},{"id":"15.T.2","cat":"Technology","q":"Is Security Tooling updated for Cloud-based services?"},{"id":"15.T.3","cat":"Technology","q":"What is the current state of security Enforcement technology?"}]},{"id":"16","name":"Info Lifecycle Mgmt","questions":[{"id":"16.P.1","cat":"People","q":"Are team members skilled and trained in Information Lifecycle Management or Information Management tools and methods?"},{"id":"16.P.2","cat":"People","q":"Is there a commitment of senior IT management and business management, to leverage ILM across traditional and cloud platforms?"},{"id":"16.R.1","cat":"Processes","q":"What is the current state of ILM processes and policies?"},{"id":"16.R.2","cat":"Processes","q":"Has the enterprise implemented governance over ILM processes and policies?"},{"id":"16.R.3","cat":"Processes","q":"Does the enterprise understand ILM requirements across traditional and cloud platforms?"},{"id":"16.R.4","cat":"Processes","q":"Is ownership of ILM processes clear?"},{"id":"16.R.5","cat":"Processes","q":"Does the Business have defined backup, archival and recovery services?"},{"id":"16.R.6","cat":"Processes","q":"Does the enterprise have an effective data protection and disaster recovery capability for cloud services?"},{"id":"16.T.1","cat":"Technology","q":"How important are backup services for applications and workstations?"},{"id":"16.T.2","cat":"Technology","q":"Has the enterprise deployed record retention and data deduplication services?"},{"id":"16.T.3","cat":"Technology","q":"Is data encrypted at rest and in transit?"}]},{"id":"17","name":"DevOps","questions":[{"id":"17.P.1","cat":"People","q":"Is your traditional IT enterprise struggling to adapt to the new business demands to utilize Cloud Technologies?"},{"id":"17.P.2","cat":"People","q":"How well do your developers and operations groups collaborate on Cloud projects and initiatives?"},{"id":"17.P.3","cat":"People","q":"Do your development and infrastructure teams operate functionally as a single unit?"},{"id":"17.P.4","cat":"People","q":"Are the DevOps Teams developing the skills to enable native cloud capabilities to meet the demands of the business?"},{"id":"17.P.5","cat":"People","q":"To what extent have cloud technologies been implemented within your development and operational processes in DevOps?"},{"id":"17.R.1","cat":"Process","q":"How are development methodologies changing to support CSP offerings (waterfall vs. agile)?"},{"id":"17.R.2","cat":"Process","q":"Are the DevOps teams utilizing centralized version control and automated build scripts?"},{"id":"17.R.3","cat":"Process","q":"Has DevOps implemented continuous delivery to meet the demands of the business?"},{"id":"17.R.4","cat":"Process","q":"Do DevOps teams conduct continuous assessments of cloud capabilities and their alignment with business functions?"},{"id":"17.R.5","cat":"Process","q":"What are the goals and perspectives concerning DevOps processes?"},{"id":"17.T.1","cat":"Technology","q":"What extent of cloud technology has been implemented to support DevOps operation?"},{"id":"17.T.2","cat":"Technology","q":"How is your cloud architecture defined to support DevOps?"},{"id":"17.T.3","cat":"Technology","q":"Are the DevOps Teams aligned to a strategic Cloud roadmap?"},{"id":"17.T.4","cat":"Technology","q":"Is DevOps incorporating the development of automation technologies?"}]},{"id":"18","name":"PaaS","questions":[{"id":"18.P.1","cat":"People","q":"Do developers and operations team members think cloud first, or do they gravitate to traditional application development practices?"},{"id":"18.R.1","cat":"Processes","q":"Are common code and service elements available for reuse?"},{"id":"18.R.2","cat":"Processes","q":"To what extent does the organization define, implement, and optimize scaling concepts within its PaaS environment?"},{"id":"18.R.3","cat":"Processes","q":"Are your platforms and middleware solutions available via your platform as a service?"},{"id":"18.R.4","cat":"Processes","q":"How are your applications structured or integrated with PaaS as the foundational platform?"},{"id":"18.T.1","cat":"Technology","q":"Is a PaaS framework available for the business to leverage for effective cloud application development?"},{"id":"18.T.2","cat":"Technology","q":"Is a single DBaaS available on a central PaaS?"},{"id":"18.T.3","cat":"Technology","q":"Do defined resources exist for cloud implementations?"}]},{"id":"19","name":"IPaaS","questions":[{"id":"19.P.1","cat":"People","q":"What skills do team members need to effectively leverage IPaaS?"},{"id":"19.P.2","cat":"People","q":"What integration responsibilities are associated with each team?"},{"id":"19.R.1","cat":"Processes","q":"What process steps exist to ensure a consistent roadmap to IPaaS adoption?"},{"id":"19.T.1","cat":"Technology","q":"How is application integration implemented?"},{"id":"19.T.2","cat":"Technology","q":"How is data integration implemented?"}]},{"id":"20","name":"IT Architecture","questions":[{"id":"20.P.1","cat":"People","q":"Have the Architects been trained in Cloud Services and Architectures?"},{"id":"20.P.2","cat":"People","q":"Who is responsible for incorporating cloud service provider capabilities into architecture?"},{"id":"20.R.1","cat":"Processes","q":"Does architectural design account for cloud capabilities?"},{"id":"20.R.2","cat":"Processes","q":"How does architectural planning consider cloud management tools?"},{"id":"20.R.3","cat":"Processes","q":"Are Architecture Processes in existence for Cloud-based services?"},{"id":"20.R.4","cat":"Processes","q":"Do Cloud Application Design & Development Patterns exist and are they utilized?"},{"id":"20.R.5","cat":"Processes","q":"Is the Business Application Landscape mapped to platforms?"},{"id":"20.T.1","cat":"Technology","q":"Are Standard Cloud Building Blocks Available?"}]},{"id":"21","name":"Applications","questions":[{"id":"21.P.1","cat":"People","q":"What skills and training enable developers to build effective cloud applications?"},{"id":"21.P.2","cat":"People","q":"What application development roles are defined and staffed?"},{"id":"21.R.1","cat":"Processes","q":"How are applications and application development organized?"},{"id":"21.R.2","cat":"Processes","q":"How does application build and deploy occur?"},{"id":"21.T.1","cat":"Technology","q":"How are applications architected?"},{"id":"21.T.2","cat":"Technology","q":"How do applications/services communicate with each other?"},{"id":"21.T.3","cat":"Technology","q":"What technologies and frameworks are utilized to design and build applications?"}]},{"id":"22","name":"SaaS","questions":[{"id":"22.P.1","cat":"People","q":"Does an understanding of SaaS exist?"},{"id":"22.P.2","cat":"People","q":"Is any formal training provided on SaaS services?"},{"id":"22.R.1","cat":"Processes","q":"Does an enterprise policy exist for the use of SaaS services?"},{"id":"22.R.2","cat":"Processes","q":"Is a SaaS Integration concept available?"},{"id":"22.T.1","cat":"Technology","q":"Is a SaaS Management concept available?"},{"id":"22.T.2","cat":"Technology","q":"Are SaaS Integration concepts defined?"}]},{"id":"23","name":"Data","questions":[{"id":"23.P.1","cat":"People","q":"Are team members trained on data technologies and data management methodologies?"},{"id":"23.P.2","cat":"People","q":"Are team members trained on cloud native data providers, services and trusted exchanges?"},{"id":"23.P.3","cat":"People","q":"Does the enterprise have a comprehensive perspective on the value of data?"},{"id":"23.R.1","cat":"Processes","q":"Are data access and availability controls in place?"},{"id":"23.R.2","cat":"Processes","q":"Do applications leverage cloud-based data services?"},{"id":"23.R.3","cat":"Processes","q":"Does the enterprise have a defined set of criteria and controls for managing data?"},{"id":"23.R.4","cat":"Processes","q":"Are data management processes automated?"},{"id":"23.R.5","cat":"Processes","q":"Does the enterprise have a published data management framework covering cloud native data providers?"},{"id":"23.R.6","cat":"Processes","q":"Does the enterprise's information management processes span all domains — Business, Applications, Data, Storage?"},{"id":"23.T.1","cat":"Technology","q":"How is your information organized, accessed, and managed?"},{"id":"23.T.2","cat":"Technology","q":"How has the enterprise enabled access and use of data across the organization?"}]},{"id":"24","name":"IaaS","questions":[{"id":"24.P.1","cat":"People","q":"Are the infrastructure teams using virtualized services to support cloud computing?"},{"id":"24.P.2","cat":"People","q":"Are Network Engineers able to utilize virtualized networking services such as SDN?"},{"id":"24.P.3","cat":"People","q":"Are the storage and data administrators utilizing virtualized infrastructure capabilities?"},{"id":"24.P.4","cat":"People","q":"Are the DevOps teams working with the Infrastructure Teams to develop a container-native infrastructure?"},{"id":"24.R.1","cat":"Processes","q":"Has IaaS been clearly defined for the enterprise?"},{"id":"24.R.2","cat":"Processes","q":"Is there a well-defined IaaS architecture that supports current and future business needs?"},{"id":"24.R.3","cat":"Processes","q":"Are there virtualized computing resources being used to define infrastructure components?"},{"id":"24.R.4","cat":"Processes","q":"Do infrastructure virtualized services support Identity Management Capabilities?"},{"id":"24.R.5","cat":"Processes","q":"Do infrastructure virtualized services provide an Orchestration Capability?"},{"id":"24.R.6","cat":"Processes","q":"Does IaaS support the automated platform as a service selection mapped according to business needs?"},{"id":"24.R.7","cat":"Processes","q":"Do teams employ Infrastructure-as-Code practices for management of cloud resources?"},{"id":"24.R.8","cat":"Processes","q":"Is containerization part of service delivery for virtualized infrastructure services?"},{"id":"24.T.1","cat":"Technology","q":"Is Monitoring enabled for Cloud based services?"},{"id":"24.T.2","cat":"Technology","q":"Does virtualized infrastructure exist to support shared applications and the technology needs of the business?"},{"id":"24.T.3","cat":"Technology","q":"Does an IaaS framework exist for the business to leverage for effective cloud application development?"},{"id":"24.T.4","cat":"Technology","q":"Do the services offered by IaaS support interoperable design elements enabling cross-cloud application design?"},{"id":"24.T.5","cat":"Technology","q":"Is container-based virtualization part of the infrastructure technology roadmap?"}]},{"id":"25","name":"Storage as a Service","questions":[{"id":"25.P.1","cat":"People","q":"Is there a Storage Service capability available?"},{"id":"25.P.2","cat":"People","q":"Is there a Storage Platform mapped according to business needs?"},{"id":"25.P.3","cat":"People","q":"Do processes exist to ensure a consistent adoption of STaaS and cloud-based storage?"},{"id":"25.P.4","cat":"People","q":"Is security monitoring and reporting integrated to measure and monitor storage services?"},{"id":"25.P.5","cat":"People","q":"Does a STaaS framework exist for teams to efficiently leverage cloud-based storage?"},{"id":"25.R.1","cat":"Processes","q":"Is data and network secured to support STaaS for both public and private services?"},{"id":"25.R.2","cat":"Processes","q":"Has the enterprise implemented a full suite of cloud storage solutions?"},{"id":"25.R.3","cat":"Processes","q":"Are there process steps to ensure a consistent method of STaaS adoption?"},{"id":"25.R.4","cat":"Processes","q":"Is your storage accessible through a Service Interface?"},{"id":"25.T.1","cat":"Technology","q":"Is there Security Reporting and Monitoring in place to measure and monitor storage services?"},{"id":"25.T.2","cat":"Technology","q":"Is your storage accessible through a Service Interface?"},{"id":"25.T.3","cat":"Technology","q":"How is the infrastructure optimized to support STaaS?"},{"id":"25.T.4","cat":"Technology","q":"Is a STaaS framework available for the business to leverage for effective cloud application development?"},{"id":"25.T.5","cat":"Technology","q":"How is your data and network secured to support STaaS for both public and private services?"},{"id":"25.T.6","cat":"Technology","q":"Are the following storage services included: Elastic Object, Block, or file storage?"}]},{"id":"26","name":"Networking","questions":[{"id":"26.P.1","cat":"People","q":"Is the network team aligned with the business and its cloud strategy?"},{"id":"26.P.2","cat":"People","q":"Does the network team have any cloud training?"},{"id":"26.P.3","cat":"People","q":"Is the network team trained on cloud connectivity architecture and planning?"},{"id":"26.R.1","cat":"Processes","q":"Are the network teams procuring cloud services that satisfy the current and future needs of the business?"},{"id":"26.R.2","cat":"Processes","q":"Is there a network service notification plan that maps business function to technology service disruption?"},{"id":"26.R.3","cat":"Processes","q":"Is network performance and availability reporting being reported to the business?"},{"id":"26.T.1","cat":"Technology","q":"Has the network been architected to support services in a hybrid-IT operating model?"},{"id":"26.T.2","cat":"Technology","q":"Has the network been instrumented to support cloud operations?"},{"id":"26.T.3","cat":"Technology","q":"Is there a network strategy to utilize cloud networking for mobile devices?"},{"id":"26.T.4","cat":"Technology","q":"Is the network compliant with the organizational and/or legal requirements?"},{"id":"26.T.5","cat":"Technology","q":"Is the network capable of automation, self-provisioning, self-healing?"},{"id":"26.T.6","cat":"Technology","q":"Is IP Management in place to support the hybrid model?"},{"id":"26.T.7","cat":"Technology","q":"Is network monitoring integrated into a unified end-to-end solution?"},{"id":"26.T.8","cat":"Technology","q":"Is there a Cloud based Network Security Model?"},{"id":"26.T.9","cat":"Technology","q":"Is the network highly available?"}]},{"id":"27","name":"AI Models","questions":[{"id":"27.P.1","cat":"People","q":"Do relevant teams understand the AI being used, its risks, and potential outcomes?"},{"id":"27.P.2","cat":"People","q":"Do appropriate roles exist with the knowledge to effectively use and manage AI?"},{"id":"27.R.1","cat":"Processes","q":"Does the organization have a formal decision-making framework with guardrails and guidelines to ensure a successful AI adoption process?"},{"id":"27.R.2","cat":"Processes","q":"How does the organization address data lifecycle management, inclusive of data used as input to AI and data models created by AI?"},{"id":"27.R.3","cat":"Processes","q":"Is the organization's data quality program of sufficient maturity to ensure consistent and predictable outcomes when leveraging AI systems?"},{"id":"27.R.4","cat":"Processes","q":"How does your governance framework evolve to accommodate rapidly progressing AI technology capability?"},{"id":"27.T.1","cat":"Technology","q":"Is there a technical framework within which AI training, model consumption, and orchestration occur?"},{"id":"27.T.2","cat":"Technology","q":"Is there a structured technical framework within which AI consumption occurs?"}]},{"id":"28","name":"IoT","questions":[{"id":"28.P.1","cat":"People","q":"Is the company training business users on IoT and the use of the data that it generates?"},{"id":"28.P.2","cat":"People","q":"What is the level of data visibility to business users?"},{"id":"28.R.1","cat":"Processes","q":"Has the enterprise developed a reference architecture for their IoT adoption?"},{"id":"28.R.2","cat":"Processes","q":"What is the model to identify business opportunities where IoT can be applied to solve problems?"},{"id":"28.R.3","cat":"Processes","q":"Is there a development environment where ideas can be tested and worked into the SDLC?"},{"id":"28.R.4","cat":"Processes","q":"Are monitoring capabilities and processes in place to maintain IoT capabilities and detect hardware failures?"},{"id":"28.R.5","cat":"Processes","q":"Is there a provisioning process for IoT devices/technology?"},{"id":"28.R.6","cat":"Processes","q":"Are the IT objectives aligned to support the business objectives?"},{"id":"28.T.1","cat":"Technology","q":"Are standards (including Security) defined for the various IoT device layers?"},{"id":"28.T.2","cat":"Technology","q":"Are specific IoT capabilities implemented?"},{"id":"28.T.3","cat":"Technology","q":"Are specific services available to the organization based on IoT?"},{"id":"28.T.4","cat":"Technology","q":"Are the various IoT technology elements implemented according to the selected reference architecture?"},{"id":"28.T.5","cat":"Technology","q":"Are appropriate secure interaction technologies defined and integrated?"}]},{"id":"29","name":"APIs","questions":[{"id":"29.P.1","cat":"People","q":"Is there a defined product owner at an API level?"},{"id":"29.P.2","cat":"People","q":"Who is responsible for identifying and defining new API requirements?"},{"id":"29.P.3","cat":"People","q":"Has API specific training been performed for the different API involved roles?"},{"id":"29.R.1","cat":"Processes","q":"Are APIs within the organization actively managed as a product/service?"},{"id":"29.R.2","cat":"Processes","q":"How is access granted to APIs for both internal and external users?"},{"id":"29.R.3","cat":"Processes","q":"Has an application lifecycle management process been defined for API Creation / Lifecycle Management?"},{"id":"29.R.4","cat":"Processes","q":"Do standard architectural designs/patterns exist to guide API creation / management?"},{"id":"29.R.5","cat":"Processes","q":"Have BCP/DR plans been created at the API level?"},{"id":"29.R.6","cat":"Processes","q":"Has a secure development lifecycle been defined for API Creation / Management?"},{"id":"29.R.7","cat":"Processes","q":"Does the creation of APIs align with the business and IT strategy requirements?"},{"id":"29.R.8","cat":"Processes","q":"Is there a communication strategy for API updates?"},{"id":"29.T.1","cat":"Technology","q":"How are APIs monitored for security, compliance, performance, and availability?"},{"id":"29.T.2","cat":"Technology","q":"Is there a central catalog of APIs?"},{"id":"29.T.3","cat":"Technology","q":"How are APIs monitored for usage, billing, etc.?"},{"id":"29.T.4","cat":"Technology","q":"How are APIs deployed into the various environments?"}]},{"id":"30","name":"Config Management","questions":[{"id":"30.P.1","cat":"People","q":"Are development and operations teams aligned to the organization's Configuration Management process when it comes to cloud-based systems?"},{"id":"30.P.2","cat":"People","q":"Do Agile teams understand the need for config management and how to capture config into the record systems?"},{"id":"30.R.1","cat":"Processes","q":"Do you have a process for tracking cloud resources?"},{"id":"30.R.2","cat":"Processes","q":"Are cloud resources tracked as Configuration Items (CIs) in the CMS?"},{"id":"30.T.1","cat":"Technology","q":"Do you use an integrated repository for CMS data related to cloud resources representing a single point of truth?"},{"id":"30.T.2","cat":"Technology","q":"Do you use automated tools for identifying and relating cloud-based CIs?"},{"id":"30.T.3","cat":"Technology","q":"Do you manage configuration consistency of the application stack?"}]},{"id":"31","name":"Code Development","questions":[{"id":"31.P.1","cat":"People","q":"Are Citizen Integrators specifically trained in building good software, and on the tools, services and blueprints available to them?"},{"id":"31.P.2","cat":"People","q":"Do sub-organizations, citizen integrators, and agile teams take ownership of their functions and data?"},{"id":"31.P.3","cat":"People","q":"Are the participants and supporting roles experienced, skilled, and appropriately certified?"},{"id":"31.R.1","cat":"Process","q":"What layers of architecture are considered as code (artifacts), to be managed?"},{"id":"31.R.2","cat":"Process","q":"How are code written artifacts managed?"},{"id":"31.R.3","cat":"Process","q":"Are processes in place to assure and maintain code quality across the organization?"},{"id":"31.R.4","cat":"Process","q":"How is Governance and Change Management addressed in code development?"},{"id":"31.R.5","cat":"Process","q":"Does a Software Development Lifecycle process exist that considers the unique requirements of cloud development?"},{"id":"31.R.6","cat":"Process","q":"Do the development teams develop using well-established Cloud methodologies?"},{"id":"31.R.7","cat":"Process","q":"How is dependent technology selected and managed in the Software Development Lifecycle?"},{"id":"31.R.8","cat":"Process","q":"Does code scanning capability exist in the code development process?"},{"id":"31.T.1","cat":"Technology","q":"At what level of abstraction does business interact with code?"},{"id":"31.T.2","cat":"Technology","q":"How are common development tools (such as IDEs) identified in the organization?"},{"id":"31.T.3","cat":"Technology","q":"How is code-reuse tracked and monitored in the organization?"}]}];
+
+const NT = new Set(['1','2','3','4','5','6','7','8','9','10','11','12']);
+const LVC = ['#9ca3af','#ef4444','#f97316','#eab308','#22c55e','#8b5cf6'];
+const LVL = ['0-None','1-Initial','2-Repeatable','3-Defined','4-Managed','5-Optimized'];
+const LSH = ['None','Init.','Rpt.','Def.','Mgd.','Opt.'];
+const TOTAL_Q = CMM.reduce((s,d)=>s+d.questions.length,0);
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let DB = { clients: {}, version: '1.0' };
+let curClient = null;   // client id
+let curSession = null;  // session id (within client)
+let curDomain  = null;  // domain id
+let curView    = 'dashboard';
+let spiderChart = null, evoChart = null, cmpChart = null;
+let deleteTarget = null; // {type, clientId, sessionId}
+
+// ═══════════════════════════════════════════════════════════
+// SERVER I/O
+// ═══════════════════════════════════════════════════════════
+const API = '/data';
+
+async function loadDB() {
+  try {
+    const r = await fetch(API);
+    if(!r.ok) throw new Error('status '+r.status);
+    DB = await r.json();
+    setServerStatus(true);
+  } catch(e) {
+    setServerStatus(false);
+    // Fallback: try localStorage for offline mode
+    const ls = localStorage.getItem('cmm_offline');
+    if(ls) { DB = JSON.parse(ls); console.warn('Offline mode — données depuis localStorage'); }
+  }
+  renderAll();
+}
+
+async function saveDB() {
+  // Always save to localStorage as backup
+  localStorage.setItem('cmm_offline', JSON.stringify(DB));
+  try {
+    const r = await fetch(API, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(DB)
+    });
+    if(!r.ok) throw new Error('status '+r.status);
+    setServerStatus(true);
+    flashSave();
+  } catch(e) {
+    setServerStatus(false);
+    flashSave(true); // saved locally at least
+  }
+}
+
+function setServerStatus(ok) {
+  const el = document.getElementById('serverStatus');
+  el.className = 'server-status ' + (ok?'status-ok':'status-err');
+  el.innerHTML = `<span class="status-dot ${ok?'ok-dot':'err-dot'}"></span>${ok?'server ok':'offline (localStorage)'}`;
+}
+
+function flashSave(localOnly=false) {
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = localOnly ? '✓ Local' : '✓ Saved';
+  btn.style.background = localOnly ? '#d97706' : '#16a34a';
+  setTimeout(()=>{ btn.textContent='💾 Save'; btn.style.background=''; }, 1600);
+}
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+function today() { return new Date().toISOString().split('T')[0]; }
+function uid()   { return 'id' + Date.now() + Math.random().toString(36).slice(2,6); }
+
+function getClient()  { return curClient  ? DB.clients[curClient]  : null; }
+function getSession() {
+  const c = getClient();
+  return (c && curSession) ? c.sessions?.find(s=>s.id===curSession) : null;
+}
+function getAnswers() { return getSession()?.answers || {}; }
+
+function domainScore(domain, ans) {
+  const a = domain.questions.filter(q => ans[q.id] !== undefined);
+  return a.length ? a.reduce((s,q)=>s+(ans[q.id]||0),0)/a.length : 0;
+}
+function overallScore(ans) {
+  const v = Object.values(ans);
+  return v.length ? v.reduce((a,b)=>a+b,0)/v.length : 0;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER ALL
+// ═══════════════════════════════════════════════════════════
+function renderAll() {
+  renderClientSel();
+  renderSessionSel();
+  renderNavDomains();
+  renderView();
+  document.getElementById('saveBtn').style.display = curClient ? '' : 'none';
+}
+
+function renderClientSel() {
+  const sel = document.getElementById('clientSel');
+  sel.innerHTML = '<option value="">— client —</option>';
+  Object.values(DB.clients).forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.id; o.textContent = c.name;
+    if(c.id === curClient) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function renderSessionSel() {
+  const sel = document.getElementById('sessionSel');
+  sel.innerHTML = '<option value="">— session —</option>';
+  const c = getClient();
+  if(!c || !c.sessions?.length) return;
+  c.sessions.slice().reverse().forEach(s => {
+    const o = document.createElement('option');
+    o.value = s.id;
+    o.textContent = s.date + (s.label ? ' — ' + s.label : '');
+    if(s.id === curSession) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function renderNavDomains() {
+  const el = document.getElementById('navDomains');
+  const ans = getAnswers();
+  el.innerHTML = CMM.map(d => {
+    const done = d.questions.filter(q=>ans[q.id]!==undefined).length;
+    const cls = done===0?'':(done===d.questions.length?'done':'partial');
+    const act = curDomain===d.id && curView==='domain' ? 'active' : '';
+    return `<div class="nav-item ${act} ${cls}" onclick="showDomain('${d.id}')">
+      <span class="dot"></span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.name}</span>
+      <span class="badge">${done}/${d.questions.length}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderView() {
+  const el = document.getElementById('mainContent');
+  const ex = document.getElementById('topbarExtra');
+  ex.innerHTML = '';
+  if(curView==='dashboard') renderDashboard(el, ex);
+  else if(curView==='domain') renderDomain(el, ex);
+  else if(curView==='sessions') renderSessions(el);
+  else if(curView==='evolution') renderEvolution(el);
+  else if(curView==='compare') renderCompare(el);
+}
+
+// ═══════════════════════════════════════════════════════════
+// SWITCH CLIENT / SESSION / VIEW
+// ═══════════════════════════════════════════════════════════
+function switchClient(id) {
+  curClient = id || null;
+  curSession = null;
+  curDomain = null;
+  if(id) {
+    const c = DB.clients[id];
+    // Auto-select latest session
+    if(c.sessions?.length) curSession = c.sessions.at(-1).id;
+  }
+  renderAll();
+}
+
+function switchSession(id) {
+  curSession = id || null;
+  renderNavDomains();
+  renderView();
+}
+
+function showView(v) {
+  curView = v; curDomain = null;
+  document.querySelectorAll('.nav-item[data-view]').forEach(e=>e.classList.remove('active'));
+  document.querySelector(`.nav-item[data-view="${v}"]`)?.classList.add('active');
+  renderNavDomains(); renderView();
+}
+
+function showDomain(id) {
+  if(!curClient) { alert('Please select a client.'); return; }
+  if(!curSession) { alert('Please select or create a session.'); return; }
+  curView = 'domain'; curDomain = id;
+  document.querySelectorAll('.nav-item[data-view]').forEach(e=>e.classList.remove('active'));
+  renderNavDomains(); renderView();
+}
+
+// ═══════════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════════
+function renderDashboard(el, ex) {
+  if(!curClient || !curSession) {
+    el.innerHTML = `<div class="empty"><div class="ico">☁</div>
+      <h3>Select a client and a session</h3>
+      <p>Use the selectors above or create a new client.</p>
+      <button class="btn btn-primary" style="margin-top:12px" onclick="openClientModal()">+ Create client</button>
+    </div>`;
+    return;
+  }
+  const ans = getAnswers();
+  const overall = overallScore(ans);
+  const answQ = Object.keys(ans).length;
+  const sess = getSession();
+  const ds = CMM.map(d=>({id:d.id,name:d.name,score:domainScore(d,ans),nt:NT.has(d.id)}));
+  ex.innerHTML = `<button class="btn btn-sm" onclick="openNewSessionModal()">+ Session</button>`;
+
+  el.innerHTML = `
+    <div class="alert alert-info" style="margin-bottom:16px">
+      Active session: <strong>${sess.date}${sess.label?' — '+sess.label:''}</strong>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-val">${overall>0?overall.toFixed(1):'—'}</div><div class="stat-lbl">Overall CMM score</div></div>
+      <div class="stat"><div class="stat-val">${answQ}</div><div class="stat-lbl">Questions answered</div></div>
+      <div class="stat"><div class="stat-val">${Math.round(answQ/TOTAL_Q*100)}%</div><div class="stat-lbl">Completion</div></div>
+      <div class="stat"><div class="stat-val">${getClient().sessions?.length||0}</div><div class="stat-lbl">Sessions</div></div>
+    </div>
+    <div class="dashboard-grid">
+      <div class="card" style="grid-column:1/-1">
+        <div class="card-title">Radar — all domains</div>
+        <div class="chart-wrap"><canvas id="spiderC"></canvas></div>
+      </div>
+      <div class="card"><div class="card-title">Non-technical domains</div><div id="ntList"></div></div>
+      <div class="card"><div class="card-title">Technical domains</div><div id="tList"></div></div>
+    </div>`;
+
+  renderBarList('ntList', ds.filter(d=>d.nt));
+  renderBarList('tList', ds.filter(d=>!d.nt));
+  renderSpider(ds, 'spiderC');
+}
+
+function renderBarList(cid, scores) {
+  const el = document.getElementById(cid); if(!el) return;
+  el.innerHTML = scores.map(d => {
+    const c = LVC[Math.round(d.score)] || LVC[0];
+    return `<div class="compare-row" onclick="showDomain('${d.id}')" style="cursor:pointer">
+      <div class="compare-domain">${d.name}</div>
+      <div style="flex:1;display:flex;align-items:center;gap:6px">
+        <div class="bar-bg"><div class="bar-fill" style="width:${(d.score/5)*100}%;background:${c}"></div></div>
+        <div class="bar-val">${d.score>0?d.score.toFixed(1):'—'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderSpider(ds, cid) {
+  const canvas = document.getElementById(cid); if(!canvas) return;
+  if(spiderChart) { spiderChart.destroy(); spiderChart=null; }
+  spiderChart = new Chart(canvas, {
+    type:'radar',
+    data:{
+      labels: ds.map(d=>d.name.length>13?d.name.slice(0,11)+'…':d.name),
+      datasets:[{data:ds.map(d=>d.score),
+        backgroundColor:'rgba(37,99,235,.15)',borderColor:'#2563eb',
+        borderWidth:2,pointBackgroundColor:'#2563eb',pointRadius:3}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{r:{min:0,max:5,ticks:{stepSize:1,font:{size:9}},pointLabels:{font:{size:9}},grid:{color:'#e5e7eb'},angleLines:{color:'#e5e7eb'}}},
+      plugins:{legend:{display:false}}}
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// DOMAIN VIEW
+// ═══════════════════════════════════════════════════════════
+function renderDomain(el, ex) {
+  const domain = CMM.find(d=>d.id===curDomain); if(!domain) return;
+  const ans = getAnswers();
+  const di = CMM.findIndex(d=>d.id===curDomain);
+  const prevId = di>0?CMM[di-1].id:null;
+  const nextId = di<CMM.length-1?CMM[di+1].id:null;
+  const isTech = !NT.has(domain.id);
+  const score = domainScore(domain, ans);
+  const done = domain.questions.filter(q=>ans[q.id]!==undefined).length;
+  ex.innerHTML = `<span style="font-size:11px;color:var(--gray)">${done}/${domain.questions.length} · avg ${score>0?score.toFixed(1):'—'}</span>`;
+  const cats = {};
+  domain.questions.forEach(q=>{ if(!cats[q.cat]) cats[q.cat]=[]; cats[q.cat].push(q); });
+  el.innerHTML = `
+    <div style="margin-bottom:14px">
+      <h2 style="font-size:16px;font-weight:600">${domain.name}
+        <span class="${isTech?'badge-tech':'badge-nt'}">${isTech?'Technical':'Non-technical'}</span>
+      </h2>
+      <p style="font-size:12px;color:var(--gray);margin-top:3px">${domain.questions.length} questions · ${Object.keys(cats).join(', ')}</p>
+    </div>
+    ${Object.entries(cats).map(([cat,qs])=>`
+      <div class="category-group">
+        <div class="cat-title">${cat}</div>
+        ${qs.map(q=>{
+          const val = ans[q.id];
+          return `<div class="qcard">
+            <div class="qid">${q.id}</div>
+            <div class="qtext">${q.q}</div>
+            <div class="level-row">${[0,1,2,3,4,5].map(l=>`
+              <div class="lvl-btn l${l} ${val===l?'sel':''}" onclick="setAnswer('${q.id}',${l})">
+                <div>${l}</div><div style="font-size:9px;margin-top:1px">${LSH[l]}</div>
+              </div>`).join('')}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`).join('')}
+    <div class="domain-nav">
+      <button class="btn" onclick="${prevId?`showDomain('${prevId}')`:''}" ${!prevId?'disabled':''}>← Previous</button>
+      <button class="btn btn-primary" onclick="save()">💾 Save</button>
+      <button class="btn" onclick="${nextId?`showDomain('${nextId}')`:''}" ${!nextId?'disabled':''}>Next →</button>
+    </div>`;
+}
+
+function setAnswer(qid, level) {
+  const sess = getSession(); if(!sess) return;
+  if(!sess.answers) sess.answers = {};
+  sess.answers[qid] = level;
+  // Re-render domain without full reload
+  const domain = CMM.find(d=>d.id===curDomain); if(!domain) return;
+  const ans = getAnswers();
+  const di = CMM.findIndex(d=>d.id===curDomain);
+  const cats = {};
+  domain.questions.forEach(q=>{ if(!cats[q.cat]) cats[q.cat]=[]; cats[q.cat].push(q); });
+  // Just refresh question cards
+  document.querySelectorAll('.qcard').forEach(card=>{
+    const qid2 = card.querySelector('.qid')?.textContent;
+    if(!qid2) return;
+    card.querySelectorAll('.lvl-btn').forEach((btn,l)=>{
+      btn.classList.toggle('sel', ans[qid2]===l);
+    });
+  });
+  renderNavDomains();
+  // Update topbar stats
+  const done = domain.questions.filter(q=>ans[q.id]!==undefined).length;
+  const score = domainScore(domain, ans);
+  document.getElementById('topbarExtra').innerHTML = `<span style="font-size:11px;color:var(--gray)">${done}/${domain.questions.length} · avg ${score>0?score.toFixed(1):'—'}</span>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// SESSIONS VIEW
+// ═══════════════════════════════════════════════════════════
+function renderSessions(el) {
+  if(!curClient) { el.innerHTML=`<div class="empty"><div class="ico">🗓</div><h3>Select a client</h3></div>`; return; }
+  const c = getClient();
+  if(!c.sessions?.length) {
+    el.innerHTML=`<div class="empty"><div class="ico">🗓</div><h3>No sessions yet</h3><p>Create a first session for this client.</p><button class="btn btn-primary" style="margin-top:12px" onclick="openNewSessionModal()">+ New session</button></div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="font-size:16px;font-weight:600">Sessions — ${c.name}</h2>
+      <button class="btn btn-primary btn-sm" onclick="openNewSessionModal()">+ New session</button>
+    </div>
+    <div class="session-list">
+      ${c.sessions.slice().reverse().map(s=>{
+        const ov = overallScore(s.answers||{});
+        const doneQ = Object.keys(s.answers||{}).length;
+        const lv = Math.round(ov);
+        const isActive = s.id===curSession;
+        const dots = CMM.map(d=>{
+          const sc = domainScore(d, s.answers||{});
+          const col = LVC[Math.round(sc)] || LVC[0];
+          return `<div class="sdot" style="background:${sc>0?col:'#e5e7eb'}" title="${d.name}: ${sc>0?sc.toFixed(1):'—'}"></div>`;
+        }).join('');
+        return `<div class="session-card ${isActive?'active-session':''}" onclick="selectSession('${s.id}')">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <strong style="font-size:13px">${s.date}</strong>
+              ${s.label?`<span style="font-size:11px;color:var(--gray)">— ${s.label}</span>`:''}
+              ${isActive?'<span style="font-size:10px;background:var(--blue-light);color:var(--blue);padding:1px 6px;border-radius:8px;font-weight:500">Active</span>':''}
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--gray);margin-bottom:5px">
+              <span><span class="pill p${lv}">${LVL[lv]||'—'}</span></span>
+              <span>Score: <strong style="color:#111">${ov>0?ov.toFixed(2):'—'}</strong></span>
+              <span>${doneQ}/${TOTAL_Q} (${Math.round(doneQ/TOTAL_Q*100)}%)</span>
+            </div>
+            <div class="session-dot-row">${dots}</div>
+          </div>
+          <div style="display:flex;gap:5px;flex-shrink:0" onclick="event.stopPropagation()">
+            <button class="btn btn-sm" onclick="cloneSession('${s.id}')">Clone →</button>
+            <button class="btn btn-sm btn-danger" onclick="askDeleteSession('${s.id}')">✕</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function selectSession(id) {
+  curSession = id;
+  document.getElementById('sessionSel').value = id;
+  renderNavDomains();
+  renderView();
+}
+
+// ═══════════════════════════════════════════════════════════
+// ÉVOLUTION VIEW
+// ═══════════════════════════════════════════════════════════
+function renderEvolution(el) {
+  if(!curClient) { el.innerHTML=`<div class="empty"><div class="ico">📈</div><h3>Select a client</h3></div>`; return; }
+  const c = getClient();
+  if(!c.sessions || c.sessions.length<2) {
+    el.innerHTML=`<div class="empty"><div class="ico">📈</div><h3>Need at least 2 sessions</h3><p>Create a second session to measure evolution.</p></div>`;
+    return;
+  }
+
+  // Default: compare last two sessions
+  const sids = c.sessions.map(s=>s.id);
+  const defA = document.getElementById('evoSelA')?.value || sids.at(-2);
+  const defB = document.getElementById('evoSelB')?.value || sids.at(-1);
+
+  el.innerHTML = `
+    <div class="evo-header">
+      <div class="evo-select">
+        <label style="font-weight:500">Session A:</label>
+        <select id="evoSelA" onchange="renderEvolution(document.getElementById('mainContent'))">
+          ${c.sessions.map(s=>`<option value="${s.id}" ${s.id===defA?'selected':''}>${s.date}${s.label?' — '+s.label:''}</option>`).join('')}
+        </select>
+      </div>
+      <span style="font-size:18px;color:var(--gray)">→</span>
+      <div class="evo-select">
+        <label style="font-weight:500">Session B:</label>
+        <select id="evoSelB" onchange="renderEvolution(document.getElementById('mainContent'))">
+          ${c.sessions.map(s=>`<option value="${s.id}" ${s.id===defB?'selected':''}>${s.date}${s.label?' — '+s.label:''}</option>`).join('')}
+        </select>
+      </div>
+    </div>`;
+
+  const selA = document.getElementById('evoSelA').value;
+  const selB = document.getElementById('evoSelB').value;
+  const sessA = c.sessions.find(s=>s.id===selA);
+  const sessB = c.sessions.find(s=>s.id===selB);
+  if(!sessA || !sessB || selA===selB) {
+    el.innerHTML += `<div class="alert alert-warn">Please select two different sessions.</div>`;
+    return;
+  }
+
+  const ansA = sessA.answers||{};
+  const ansB = sessB.answers||{};
+  const ovA = overallScore(ansA), ovB = overallScore(ansB);
+  const delta = ovB - ovA;
+
+  el.innerHTML += `
+    <!-- Summary cards -->
+    <div class="stat-row" style="margin-bottom:20px">
+      <div class="stat"><div class="stat-val">${ovA>0?ovA.toFixed(2):'—'}</div><div class="stat-lbl">Score A — ${sessA.date}</div></div>
+      <div class="stat"><div class="stat-val">${ovB>0?ovB.toFixed(2):'—'}</div><div class="stat-lbl">Score B — ${sessB.date}</div></div>
+      <div class="stat">
+        <div class="stat-val" style="color:${delta>0?'#16a34a':delta<0?'#dc2626':'#374151'}">${delta>=0?'+':''}${delta.toFixed(2)}</div>
+        <div class="stat-lbl">Overall change</div>
+      </div>
+    </div>
+    <!-- Radar comparison -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Radar — comparison of both sessions</div>
+      <div class="chart-wrap"><canvas id="evoRadar"></canvas></div>
+    </div>
+    <!-- Domain table -->
+    <div class="card">
+      <div class="card-title">Evolution by domain</div>
+      <table class="evo-table">
+        <thead><tr>
+          <th>Domaine</th>
+          <th>${sessA.date}${sessA.label?' ('+sessA.label+')':''}</th>
+          <th>${sessB.date}${sessB.label?' ('+sessB.label+')':''}</th>
+          <th>Δ</th>
+        </tr></thead>
+        <tbody>
+          ${CMM.map(d=>{
+            const sA = domainScore(d,ansA), sB = domainScore(d,ansB);
+            const dlt = sB-sA;
+            let deltaHtml;
+            if(sA===0&&sB===0) deltaHtml=`<span class="delta-zero">—</span>`;
+            else if(Math.abs(dlt)<0.05) deltaHtml=`<span class="delta delta-zero">±0.0</span>`;
+            else if(dlt>0) deltaHtml=`<span class="delta delta-pos">+${dlt.toFixed(1)}</span>`;
+            else deltaHtml=`<span class="delta delta-neg">${dlt.toFixed(1)}</span>`;
+            return `<tr>
+              <td>${d.name}</td>
+              <td>${sA>0?sA.toFixed(1):'—'}</td>
+              <td>${sB>0?sB.toFixed(1):'—'}</td>
+              <td>${deltaHtml}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+
+  // Radar with both sessions
+  setTimeout(()=>{
+    const canvas = document.getElementById('evoRadar'); if(!canvas) return;
+    if(evoChart) { evoChart.destroy(); evoChart=null; }
+    const labels = CMM.map(d=>d.name.length>13?d.name.slice(0,11)+'…':d.name);
+    evoChart = new Chart(canvas, {
+      type:'radar',
+      data:{labels, datasets:[
+        {label:sessA.date+(sessA.label?' — '+sessA.label:''),
+          data:CMM.map(d=>domainScore(d,ansA)),
+          backgroundColor:'rgba(37,99,235,.1)',borderColor:'#2563eb',borderWidth:2,pointRadius:3,pointBackgroundColor:'#2563eb'},
+        {label:sessB.date+(sessB.label?' — '+sessB.label:''),
+          data:CMM.map(d=>domainScore(d,ansB)),
+          backgroundColor:'rgba(22,163,74,.1)',borderColor:'#16a34a',borderWidth:2,pointRadius:3,pointBackgroundColor:'#16a34a'}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        scales:{r:{min:0,max:5,ticks:{stepSize:1,font:{size:9}},pointLabels:{font:{size:9}},grid:{color:'#e5e7eb'},angleLines:{color:'#e5e7eb'}}},
+        plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12}}}}
+    });
+  },50);
+}
+
+// ═══════════════════════════════════════════════════════════
+// COMPARE CLIENTS VIEW
+// ═══════════════════════════════════════════════════════════
+function renderCompare(el) {
+  const clients = Object.values(DB.clients);
+  if(clients.length<2) {
+    el.innerHTML=`<div class="empty"><div class="ico">⇄</div><h3>Need at least 2 clients</h3><p>Create more client profiles to compare them.</p></div>`;
+    return;
+  }
+  const colors=['#2563eb','#16a34a','#d97706','#dc2626','#7c3aed','#0891b2'];
+  const cs = clients.map(c=>{
+    const last = c.sessions?.at(-1); const ans = last?.answers||{};
+    return {id:c.id,name:c.name,ds:CMM.map(d=>({name:d.name,score:domainScore(d,ans)})),overall:overallScore(ans),session:last};
+  });
+  el.innerHTML=`
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Overall comparison (latest session per client)</div>
+      <div style="position:relative;height:240px"><canvas id="cmpC"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Par domaine</div>
+      ${CMM.map(d=>`<div class="compare-row">
+        <div class="compare-domain">${d.name}</div>
+        <div style="flex:1;display:flex;gap:6px;align-items:center">
+          ${cs.map((c2,i)=>{
+            const s=c2.ds.find(x=>x.name===d.name)?.score||0;
+            return `<div style="flex:1;display:flex;align-items:center;gap:3px">
+              <div style="width:7px;height:7px;border-radius:50%;background:${colors[i%colors.length]};flex-shrink:0"></div>
+              <div style="flex:1;height:5px;background:#f3f4f6;border-radius:3px;overflow:hidden">
+                <div style="width:${(s/5)*100}%;height:100%;background:${colors[i%colors.length]}"></div>
+              </div>
+              <span style="font-size:10px;width:22px;text-align:right">${s>0?s.toFixed(1):'—'}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`).join('')}
+      <div style="display:flex;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap">
+        ${cs.map((c2,i)=>`<span style="display:flex;align-items:center;gap:4px;font-size:11px">
+          <span style="width:9px;height:9px;border-radius:50%;background:${colors[i%colors.length]}"></span>
+          ${c2.name}${c2.session?` (${c2.session.date})`:''}
+        </span>`).join('')}
+      </div>
+    </div>`;
+  setTimeout(()=>{
+    const cv=document.getElementById('cmpC'); if(!cv) return;
+    if(cmpChart){cmpChart.destroy();cmpChart=null;}
+    cmpChart=new Chart(cv,{type:'bar',data:{labels:cs.map(c2=>c2.name),datasets:[{data:cs.map(c2=>Math.round(c2.overall*100)/100),backgroundColor:cs.map((_,i)=>colors[i%colors.length]),borderRadius:6}]},
+      options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:5,ticks:{stepSize:1}}},plugins:{legend:{display:false}}}});
+  },50);
+}
+
+// ═══════════════════════════════════════════════════════════
+// SAVE
+// ═══════════════════════════════════════════════════════════
+function save() {
+  if(!curClient) return;
+  saveDB();
+}
+
+// ═══════════════════════════════════════════════════════════
+// CLIENT MODAL
+// ═══════════════════════════════════════════════════════════
+function openClientModal() {
+  document.getElementById('clientModal').style.display='flex';
+  setTimeout(()=>document.getElementById('cName').focus(),50);
+}
+
+function createClient() {
+  const name = document.getElementById('cName').value.trim();
+  if(!name) { document.getElementById('cName').style.borderColor='var(--red)'; return; }
+  const id = uid();
+  DB.clients[id] = {
+    id, name,
+    sector:  document.getElementById('cSector').value.trim(),
+    contact: document.getElementById('cContact').value.trim(),
+    notes:   document.getElementById('cNotes').value.trim(),
+    sessions: []
+  };
+  curClient = id; curSession = null;
+  closeModal('clientModal');
+  saveDB();
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════════════════
+// SESSION MODAL
+// ═══════════════════════════════════════════════════════════
+function openNewSessionModal() {
+  if(!curClient) { alert('Please select a client first.'); return; }
+  document.getElementById('sDate').value = today();
+  document.getElementById('sLabel').value = '';
+  // Fill clone options
+  const c = getClient();
+  const cloneSel = document.getElementById('sClone');
+  cloneSel.innerHTML = '<option value="">Blank new session</option>';
+  (c.sessions||[]).slice().reverse().forEach(s=>{
+    const o=document.createElement('option');
+    o.value=s.id; o.textContent=s.date+(s.label?' — '+s.label:'');
+    cloneSel.appendChild(o);
+  });
+  document.getElementById('sessionModal').style.display='flex';
+}
+
+function createSession() {
+  const date = document.getElementById('sDate').value;
+  if(!date) { alert('Date is required.'); return; }
+  const label = document.getElementById('sLabel').value.trim();
+  const cloneFrom = document.getElementById('sClone').value;
+  const c = getClient();
+  if(!c.sessions) c.sessions=[];
+  let answers = {};
+  if(cloneFrom) {
+    const src = c.sessions.find(s=>s.id===cloneFrom);
+    if(src) answers = JSON.parse(JSON.stringify(src.answers||{}));
+  }
+  const id = uid();
+  c.sessions.push({id, date, label, answers, createdAt: new Date().toISOString()});
+  curSession = id;
+  closeModal('sessionModal');
+  saveDB();
+  renderAll();
+  showView('sessions');
+}
+
+function cloneSession(sessionId) {
+  const c = getClient(); if(!c) return;
+  const src = c.sessions.find(s=>s.id===sessionId); if(!src) return;
+  document.getElementById('sDate').value = today();
+  document.getElementById('sLabel').value = 'Copy of ' + src.date;
+  document.getElementById('sClone').value = sessionId;
+  document.getElementById('sessionModal').style.display='flex';
+}
+
+// ═══════════════════════════════════════════════════════════
+// DELETE
+// ═══════════════════════════════════════════════════════════
+function askDeleteSession(sessionId) {
+  const c = getClient(); if(!c) return;
+  const s = c.sessions?.find(x=>x.id===sessionId);
+  document.getElementById('delMsg').textContent = `Delete session "${s?.date}${s?.label?" — "+s.label:""}"? This action cannot be undone.`;
+  deleteTarget = {type:'session', clientId:curClient, sessionId};
+  document.getElementById('delModal').style.display='flex';
+}
+
+function confirmDelete() {
+  if(!deleteTarget) return;
+  if(deleteTarget.type==='session') {
+    const c = DB.clients[deleteTarget.clientId];
+    c.sessions = c.sessions.filter(s=>s.id!==deleteTarget.sessionId);
+    if(curSession===deleteTarget.sessionId) curSession = c.sessions.at(-1)?.id || null;
+  }
+  deleteTarget=null;
+  closeModal('delModal');
+  saveDB();
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODAL UTILS
+// ═══════════════════════════════════════════════════════════
+function closeModal(id) {
+  document.getElementById(id).style.display='none';
+}
+
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape') ['clientModal','sessionModal','delModal'].forEach(id=>{ document.getElementById(id).style.display='none'; });
+  if((e.ctrlKey||e.metaKey)&&e.key==='s') { e.preventDefault(); save(); }
+});
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+loadDB();
+</script>
+</body>
+</html>
